@@ -210,7 +210,7 @@ export async function boreholeFigure(inp: BoreholeInput): Promise<Buffer> {
 
 export interface StationRow { station: string; from: number; to: number; yieldM3h: number | null; recommended: boolean }
 
-function chartBase(W: number, H: number, title: string) {
+export function chartBase(W: number, H: number, title: string) {
   fonts();
   const c = createCanvas(W, H); const g = c.getContext("2d");
   g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);

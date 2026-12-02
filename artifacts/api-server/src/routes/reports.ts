@@ -10,6 +10,7 @@ import { SURVEY_SECTIONS, writeReport, conformance, REFERENCE_LIBRARY, type Flow
 import { buildDocx, type DocFigure, type DocTable, type DocAppendix } from "../lib/hydroDocx";
 import { buildPreviewPdf } from "../lib/hydroPreview";
 import { logoPng } from "../lib/hydroAssets";
+import { buildPump, PUMP_SECTIONS, PUMP_REFERENCES } from "../lib/pumpReport";
 import { sms, smsOwner } from "./payments";
 import { siteUrl } from "../lib/mailer";
 import { elevationAt } from "../lib/elevation";
@@ -100,7 +101,7 @@ router.get("/reports/unfinished", async (_q, res) => {
   res.json({ drafts: r.rows.filter((x) => x.pics > 0 || x.data?.clientName || x.data?.clientPhone || x.data?.county).map((x) => ({ id: x.id, name: x.data?.clientName ?? "", phone: x.data?.clientPhone ?? "", email: x.data?.clientEmail ?? "", where: [x.data?.village, x.data?.subcounty, x.data?.county].filter(Boolean).join(", "), siteRef: x.data?.siteRef ?? "", pics: x.pics, createdAt: x.created_at, updatedAt: x.updated_at })) });
 });
 router.get("/reports", async (_q, res) => {
-  const r = await pool.query("SELECT id, title, ref_no, status, progress, owner_phone, released, created_at, updated_at, docx IS NOT NULL AS has_doc FROM hydro_reports WHERE NOT (status='draft' AND owner_phone='' AND draft_token<>'') ORDER BY (status='review') DESC, id DESC LIMIT 200");
+  const r = await pool.query("SELECT id, title, ref_no, status, progress, owner_phone, released, created_at, updated_at, data->>'kind' AS kind, docx IS NOT NULL AS has_doc FROM hydro_reports WHERE NOT (status='draft' AND owner_phone='' AND draft_token<>'') ORDER BY (status='review') DESC, id DESC LIMIT 200");
   res.json({ reports: r.rows, ai: claudeReady() });
 });
 router.post("/reports", async (req, res) => {
@@ -117,7 +118,7 @@ router.get("/reports/:id", async (req, res) => {
 });
 router.put("/reports/:id", async (req, res) => {
   const d = req.body?.data ?? {};
-  await pool.query("UPDATE hydro_reports SET data=$2, title=$3, updated_at=now() WHERE id=$1", [id(req), JSON.stringify(d), String(d.siteRef || d.clientName || "Report").slice(0, 120)]);
+  await pool.query("UPDATE hydro_reports SET data=$2, title=$3, updated_at=now() WHERE id=$1", [id(req), JSON.stringify(d), String(d.siteRef || d.boreholeRef || d.clientName || "Report").slice(0, 120)]);
   res.json({ ok: true });
 });
 router.delete("/reports/:id", async (req, res) => {
@@ -238,9 +239,38 @@ export interface LiveDoc { title: string; company: string; lines: [string, strin
 const live = new Map<number, LiveDoc>();
 export const liveOf = (rid: number) => live.get(rid);
 
+/** Test pumping report: the numbers come from the readings, the graphs are drawn from them, and the AI only writes the setting. */
+async function runPump(rid: number, data: Record<string, any>) {
+  const files = (await pool.query("SELECT id, kind, name, w, h FROM hydro_files WHERE report_id=$1 ORDER BY id", [rid])).rows as { id: number; kind: string; name: string; w: number; h: number }[];
+  await setProgress(rid, "working", "Reading the test data…");
+  const photos: { buf: Buffer; w: number; h: number; name: string }[] = [];
+  for (const f of files.filter((x) => x.kind === "photo")) { const b = await fileBuf(f.id, rid); if (b) photos.push({ buf: b.data, w: f.w, h: f.h, name: f.name }); }
+  const b = await buildPump(data, (m) => setProgress(rid, "working", m), photos);
+  await setProgress(rid, "working", "Building the Word and PDF files…");
+  const refNo = String(data.projectId || "").trim() || await referenceFor(rid, String(data.county ?? ""));
+  const sigs = files.filter((f) => f.kind === "stamp" || f.kind === "signature" || f.kind === "logo");
+  const one = async (k: string) => { const f = sigs.find((x) => x.kind === k); return f ? (await fileBuf(f.id, rid))?.data : undefined; };
+  const today = String(data.reportDate || "").trim() || new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  let preview: Buffer | null = null; let clean: Buffer | null = null;
+  const doc = await buildDocx({
+    title: "BOREHOLE TEST PUMPING REPORT", subtitle: "", reference: refNo, cover: b.cover,
+    company: data.company || "Dighaz Engineering Limited", logo: (await one("logo")) ?? logoPng(), footerText: `Client: ${data.clientName ?? ""} | Location: ${[data.village, data.county].filter(Boolean).join(", ")} | ${today}`, date: today,
+    secs: PUMP_SECTIONS, text: {}, flow: b.flow, figures: b.figures, tables: [], appendices: b.appendices,
+    abbreviations: [["bgl", "Below ground level"], ["SWL", "Static water level"], ["T", "Transmissivity"], ["S", "Storativity"], ["K", "Hydraulic conductivity"], ["Q", "Discharge (pumping rate)"], ["s", "Drawdown"], ["m³/h", "Cubic metres per hour"], ["EC", "Electrical conductivity"], ["TDS", "Total dissolved solids"], ["WHO", "World Health Organization"], ["KS", "Kenya Standard"]],
+    references: PUMP_REFERENCES, onlineRefs: [],
+    signature: { name: data.geologistName ?? "", title: data.geologistTitle ?? "Hydrogeologist", stamp: await one("stamp"), sign: await one("signature") },
+  }, async (prep) => { preview = await buildPreviewPdf(prep, process.env.REPORT_WATERMARK || `${data.company || "Dighaz Engineering Limited"} Limited`); clean = await buildPreviewPdf(prep, null); });
+  await pool.query("UPDATE hydro_reports SET docx=$2, preview=$3, clean_pdf=$4 WHERE id=$1", [rid, doc, preview, clean]);
+  const own = (await pool.query("SELECT owner_phone FROM hydro_reports WHERE id=$1", [rid])).rows[0]?.owner_phone;
+  const note = `Safe yield ${b.result.safeYield} m³/h, T ${b.result.Tbest ?? "n/a"} m²/day. Check the figures before it goes out.`;
+  if (own && process.env.REPORT_REVIEW !== "on") { await pool.query("UPDATE hydro_reports SET released=true WHERE id=$1", [rid]); await setProgress(rid, "done", `Ready to download. ${note}`); }
+  else await setProgress(rid, own ? "review" : "done", `${own ? "Waiting for your review" : "Ready to download"}. ${note}`);
+}
+
 async function run(rid: number, refresh: boolean) {
   try {
     const data = (await getData(rid)) ?? {};
+    if (data.kind === "pump") { await runPump(rid, data); return; }
     const files = (await pool.query("SELECT id, kind, name, w, h FROM hydro_files WHERE report_id=$1 ORDER BY id", [rid])).rows as { id: number; kind: string; name: string; w: number; h: number }[];
     const picks = (data.picks ?? []) as any[];
     // pictures the person has not had read yet (a client submission): the AI reads them now

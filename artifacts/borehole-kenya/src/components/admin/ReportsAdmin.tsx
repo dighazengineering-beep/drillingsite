@@ -1,4 +1,5 @@
 import WordView from "../WordView";
+import PumpAdmin from "./PumpAdmin";
 import { ReasonPicker, RecommendToggle, POINT_YES, POINT_NO } from "@/components/ReasonPicker";
 import { LiveReport } from "@/pages/Report";
 import { lazy, Suspense } from "react";
@@ -16,7 +17,7 @@ interface Pick { fileId: number; station: string; recommended: boolean; reason: 
 interface Layer { from: number; to: number; label: string; kind: string }
 type D = Record<string, any> & { picks?: Pick[]; layers?: Layer[] };
 interface F { id: number; kind: string; name: string; w: number; h: number }
-interface Row { id: number; title: string; ref_no?: string; status: string; progress: string; updated_at: string; has_doc: boolean; owner_phone?: string; released?: boolean }
+interface Row { kind?: string | null; id: number; title: string; ref_no?: string; status: string; progress: string; updated_at: string; has_doc: boolean; owner_phone?: string; released?: boolean }
 
 const inp = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary";
 const lab = "mb-1 block text-xs font-semibold text-muted-foreground";
@@ -185,22 +186,28 @@ export default function ReportsAdmin({ adminKey, onBadAdmin }: { adminKey: strin
   const h = { "x-admin-key": adminKey };
   const [rows, setRows] = useState<Row[] | null>(null);
   const [ai, setAi] = useState(true);
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<number | null>(null); const [openKind, setOpenKind] = useState("");
   const [drafts, setDrafts] = useState<{ id: number; name: string; phone: string; email: string; where: string; siteRef: string; pics: number; updatedAt: string }[]>([]);
 
   const load = useCallback(() => fetch(`${API}/api/reports`, { headers: h }).then((r) => { if (r.status === 401 || r.status === 403) { onBadAdmin(); throw new Error("auth"); } return r.json(); }).then((d) => { setRows(d.reports ?? []); setAi(!!d.ai); }).catch(() => setRows((x) => x ?? [])), [adminKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); fetch(`${API}/api/reports/unfinished`, { headers: h }).then((r) => r.json()).then((d) => setDrafts(d.drafts ?? [])).catch(() => {}); }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (open !== null && openKind === "pump") return <PumpAdmin id={open} adminKey={adminKey} back={() => { setOpen(null); setOpenKind(""); load(); }} />;
   if (open !== null) return <Editor id={open} adminKey={adminKey} ai={ai} back={() => { setOpen(null); load(); }} />;
   const create = async () => {
     const r = await fetch(`${API}/api/reports`, { method: "POST", headers: { ...h, "content-type": "application/json" }, body: JSON.stringify({ data: { instrument: INSTRUMENTS[2], company: "Dighaz Engineering Limited" } }) });
-    const d = await r.json(); if (d.id) setOpen(d.id);
+    const d = await r.json(); if (d.id) { setOpenKind(""); setOpen(d.id); }
+  };
+  const createPump = async () => {
+    const r = await fetch(`${API}/api/reports`, { method: "POST", headers: { ...h, "content-type": "application/json" }, body: JSON.stringify({ data: { kind: "pump", company: "Dighaz Engineering Limited" } }) });
+    const d = await r.json(); if (d.id) { setOpenKind("pump"); setOpen(d.id); }
   };
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div><h2 className="text-lg font-bold text-foreground">Reports</h2><p className="text-xs text-muted-foreground">Hydrogeological survey reports written from your survey data, as a Word file.</p></div>
-        <button onClick={create} className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"><Plus className="h-4 w-4" /> New report</button>
+        <div className="flex flex-wrap gap-2"><button onClick={create} className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"><Plus className="h-4 w-4" /> New survey report</button>
+        <button onClick={createPump} className="flex items-center gap-1.5 rounded-xl border border-primary px-4 py-2 text-sm font-bold text-primary"><Plus className="h-4 w-4" /> New test pumping report</button></div>
       </div>
       <AccessPanel h={h} />
       {!ai && <p className="rounded-xl border border-sky-500/40 bg-sky-500/10 p-3 text-sm text-foreground">The AI key is not set on the server yet (ANTHROPIC_API_KEY on Render). You can fill in the form, but reading pictures and writing the report need it.</p>}
@@ -219,7 +226,7 @@ export default function ReportsAdmin({ adminKey, onBadAdmin }: { adminKey: strin
       {rows === null ? <p className="text-sm text-muted-foreground">Loading…</p> : rows.length === 0 ? <p className={`${box} text-sm text-muted-foreground`}>No reports yet. Tap “New report”.</p> : (
         <div className="space-y-2">
           {rows.map((r) => (
-            <button key={r.id} onClick={() => setOpen(r.id)} className={`${box} flex w-full items-center justify-between text-left transition hover:border-primary/50`}>
+            <button key={r.id} onClick={() => { setOpenKind(r.kind === "pump" ? "pump" : ""); setOpen(r.id); }} className={`${box} flex w-full items-center justify-between text-left transition hover:border-primary/50`}>
               <span className="flex items-center gap-3"><FileText className="h-5 w-5 text-primary" /><span><span className="block text-sm font-bold text-foreground">{r.title || "Untitled"}{r.ref_no ? <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary">{r.ref_no}</span> : null}</span><span className="text-xs text-muted-foreground">{new Date(r.updated_at).toLocaleString()}{r.owner_phone ? ` · client ${r.owner_phone}` : ""}</span></span></span>
               <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${r.status === "review" && !r.released ? "bg-sky-500/20 text-sky-800 dark:text-sky-200" : r.status === "done" || r.status === "review" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : r.status === "failed" ? "bg-red-500/15 text-red-700 dark:text-red-300" : r.status === "working" ? "bg-sky-500/15 text-sky-700 dark:text-sky-300" : "bg-muted text-muted-foreground"}`}>{r.status === "review" ? (r.released ? "Released" : "Needs review") : r.status === "done" ? "Ready" : r.status === "working" ? "Writing…" : r.status === "failed" ? "Failed" : "Draft"}</span>
             </button>
