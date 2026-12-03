@@ -27,9 +27,9 @@ export default function CustomQuoteAdmin({ adminKey, onBadAdmin }: { adminKey: s
     setErr(""); setNote(""); setDone(null); setBusy("sample"); lastType.current = t.trim();
     try {
       const r = await fetch(`${API}/api/admin/custom-quotes/sample`, { method: "POST", headers: h, body: JSON.stringify({ type: t, fresh }) }); const j = await r.json();
-      if (!r.ok) throw new Error(j.error || "Could not get a sample");
+      if (!r.ok) throw new Error(j.error || "Could not get the quote form");
       setSpec(j.spec); setSources(j.sources ?? []); setVals({}); setDays(String(j.spec.validDays)); setVat(j.spec.vat !== false); setType(t);
-      setNote(j.fallback ? "The AI could not be reached, so this is a plain starting form. Open “Items” below to edit it." : "");
+      setNote(j.fallback ? "This is a basic form. Open “Items” below to adjust it." : "");
     } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
   const setItem = (i: number, p: Partial<Item>) => setSpec((s) => s && { ...s, items: s.items.map((x, k) => (k === i ? { ...x, ...p } : x)) });
@@ -66,7 +66,7 @@ export default function CustomQuoteAdmin({ adminKey, onBadAdmin }: { adminKey: s
 
       {spec && (<>
         <div className="rounded-2xl border border-border bg-card p-3.5">
-          <h3 className="mb-2 text-sm font-bold text-foreground">Details for this quotation</h3>
+          <h3 className="mb-2 text-sm font-bold text-foreground">{spec.title}</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <div><label className={lab}>Client name *</label><input className={inp} value={name} onChange={(e) => setName(e.target.value)} /></div>
             <div><label className={lab}>Client phone</label><input className={inp} value={phone} inputMode="tel" onChange={(e) => setPhone(e.target.value)} placeholder="2547…" /></div>
@@ -82,7 +82,7 @@ export default function CustomQuoteAdmin({ adminKey, onBadAdmin }: { adminKey: s
           </div>
         </div>
 
-        <details className="rounded-2xl border border-border bg-card p-3.5" open={note.startsWith("The AI could not")}>
+        <details className="rounded-2xl border border-border bg-card p-3.5" open={note.startsWith("This is a basic form")}>
           <summary className="cursor-pointer text-sm font-bold text-foreground">Items on the quotation (made for you; open only to change)</summary>
           <div className="mt-2">
           <p className="mb-2 text-xs text-muted-foreground">Change the wording and quantities as needed. The rate here is only a guide for how your total is shared between the lines; the quotation always adds up to your total.</p>
@@ -98,7 +98,7 @@ export default function CustomQuoteAdmin({ adminKey, onBadAdmin }: { adminKey: s
           </div>
           <button onClick={() => setSpec((s) => s && { ...s, items: [...s.items, { description: "", unit: "No.", qty: 1, rate: 1000 }] })} className="mt-2 flex items-center gap-1 text-xs font-bold text-primary"><Plus className="h-3.5 w-3.5" /> Add an item</button>
           <p className="mt-2 text-[11px] text-muted-foreground">Guide total of the items: {ksh(itemsSum)} (not the price).</p>
-          <div className="mt-2 flex flex-wrap gap-2"><button onClick={saveSpec} className="rounded-xl border border-border px-3 py-2 text-xs font-bold text-foreground">Save my changes for next time</button><button onClick={() => sample(type, true)} className="rounded-xl border border-border px-3 py-2 text-xs font-bold text-foreground">Get a fresh AI sample</button></div>
+          <div className="mt-2 flex flex-wrap gap-2"><button onClick={saveSpec} className="rounded-xl border border-border px-3 py-2 text-xs font-bold text-foreground">Save my changes for next time</button><button onClick={() => sample(type, true)} className="rounded-xl border border-border px-3 py-2 text-xs font-bold text-foreground">Rebuild the form</button></div>
           </div>
         </details>
 
