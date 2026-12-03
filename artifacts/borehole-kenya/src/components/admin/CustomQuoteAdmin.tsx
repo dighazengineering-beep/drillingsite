@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, Plus, Trash2, Download, Copy } from "lucide-react";
 import { API, docUrl } from "@/lib/member";
 import { copyText } from "@/lib/copy";
+import { PhoneField } from "@/components/PhoneField";
+import AiWrite from "./AiWrite";
 
 const inp = "w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/30";
 const lab = "mb-1 block text-[11px] font-bold uppercase tracking-wide text-muted-foreground";
@@ -69,12 +71,12 @@ export default function CustomQuoteAdmin({ adminKey, onBadAdmin }: { adminKey: s
           <h3 className="mb-2 text-sm font-bold text-foreground">{spec.title}</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <div><label className={lab}>Client name *</label><input className={inp} value={name} onChange={(e) => setName(e.target.value)} /></div>
-            <div><label className={lab}>Client phone</label><input className={inp} value={phone} inputMode="tel" onChange={(e) => setPhone(e.target.value)} placeholder="2547…" /></div>
+            <div><label className={lab}>Client phone</label><PhoneField value={phone} onChange={setPhone} className={inp} /></div>
             {spec.fields.map((f, i) => (
               <div key={f.key} className={f.type === "textarea" ? "sm:col-span-2" : ""}>
                 <label className={lab}>{f.label}{f.unit ? ` (${f.unit})` : ""}{f.required ? " *" : ""}</label>
                 {f.type === "select" ? <select className={inp} value={vals[f.key] ?? ""} onChange={(e) => setVal(f, e.target.value)}><option value="">Choose…</option>{f.options?.map((o) => <option key={o}>{o}</option>)}</select>
-                  : f.type === "textarea" ? <textarea className={inp} rows={2} value={vals[f.key] ?? ""} onChange={(e) => setVal(f, e.target.value)} />
+                  : f.type === "textarea" ? <><textarea className={inp} rows={3} value={vals[f.key] ?? ""} onChange={(e) => setVal(f, e.target.value)} /><AiWrite adminKey={adminKey} label={f.label} hint={f.hint} value={vals[f.key] ?? ""} onText={(t) => setVal(f, t)} context={`Quotation: ${spec.title}\nClient: ${name}\n` + spec.fields.filter((x) => x.key !== f.key && vals[x.key]).map((x) => `${x.label}: ${vals[x.key]}`).join("\n")} /></>
                     : <input className={inp} type={f.type === "date" ? "date" : "text"} inputMode={f.type === "number" ? "decimal" : undefined} value={vals[f.key] ?? ""} onChange={(e) => setVal(f, e.target.value)} />}
                 {f.hint && <p className="mt-0.5 text-[11px] text-muted-foreground">{f.hint}</p>}
                 <button type="button" className="hidden" onClick={() => setField(i, {})} />

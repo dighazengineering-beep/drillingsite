@@ -89,4 +89,17 @@ router.post("/admin/custom-quotes/make", async (req, res) => {
   } catch (e) { res.status(400).json({ error: (e as Error).message || "Could not make the quotation." }); }
 });
 
+/** "Write for me": a short piece of text for one box on a form, from the free AI. Uses only the facts it is given. */
+router.post("/admin/ai-assist", async (req, res) => {
+  if (!admin(req)) return void res.status(403).json({ error: "Admin only" });
+  const b = req.body ?? {};
+  const label = String(b.label ?? "").slice(0, 120), hint = String(b.hint ?? "").slice(0, 200), ctx = String(b.context ?? "").slice(0, 1800), draft = String(b.draft ?? "").slice(0, 1500);
+  if (!label) return void res.status(400).json({ error: "No field" });
+  if (!claudeReady()) return void res.status(503).json({ error: "No free AI key is set on the server yet." });
+  try {
+    const out = await claude({ free: true, maxTokens: 500, system: "You help a Kenyan engineering company (Dighaz Engineering Limited) fill in forms for quotations and reports. Write only the text for the one box you are asked about: plain, professional English, 1 to 4 short sentences, ready to paste. Use only the facts given; never invent names, numbers, prices, dates or measurements. If a draft is given, improve it and keep its facts. Return the text only, with no quotes or labels.", messages: [{ role: "user", content: `Box: "${label}"${hint ? ` (${hint})` : ""}\nWhat the form already says:\n${ctx || "nothing yet"}\n${draft ? `Draft to improve:\n${draft}` : "Write a suitable text for this box."}` }] });
+    res.json({ text: out.text.replace(/^["'\s]+|["'\s]+$/g, "").slice(0, 1200) });
+  } catch (e) { res.status(502).json({ error: "The AI could not answer just now. Try again." }); }
+});
+
 export default router;
