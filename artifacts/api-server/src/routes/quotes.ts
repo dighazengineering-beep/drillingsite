@@ -21,7 +21,7 @@ const router = Router();
 const isAdmin = (req: Request) => isAdminKey(req.header("x-admin-key"));
 
 let ready: Promise<void> | null = null;
-function ensureTable() {
+export function ensureTable() {
   ready ??= (async () => {
     await pool.query(`
       CREATE TABLE IF NOT EXISTS quotes (
@@ -110,7 +110,7 @@ const COLS = `agreed_total::float AS "agreedTotal", id, token, name, phone, kind
 const COLS_FULL = `${COLS}, lines, footer, next_step AS "nextStep"`;
 
 // The "Next step" wording is one setting for all new quotes; each quote keeps a copy of what it said when it was made.
-async function nextStepText(): Promise<string> {
+export async function nextStepText(): Promise<string> {
   const r = await pool.query("SELECT value FROM quote_settings WHERE key='next_step'");
   return r.rows[0] ? String(r.rows[0].value) : DEFAULT_NEXT_STEP;
 }

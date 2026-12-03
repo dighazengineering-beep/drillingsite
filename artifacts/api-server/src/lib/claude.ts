@@ -130,7 +130,7 @@ async function chatCompat(who: string, base: string, key: string, model: string,
   return { text: j.choices?.[0]?.message?.content ?? "", sources: [], searches: 0, inTokens: j.usage?.prompt_tokens ?? 0, outTokens: j.usage?.completion_tokens ?? 0 };
 }
 
-type CallOpts = { system: string; messages: Msg[]; maxTokens?: number; search?: number; model?: string; json?: boolean; /** "simple" = plain, low-risk writing that the free services can do; OpenAI keeps the rest. */ tier?: "simple" };
+type CallOpts = { system: string; messages: Msg[]; maxTokens?: number; search?: number; model?: string; json?: boolean; /** "simple" = plain, low-risk writing that the free services can do; OpenAI keeps the rest. */ tier?: "simple"; /** free services only (Gemini with Google search, then without); OpenAI and Claude are never used */ free?: boolean };
 const ms = (name: string, d: number) => Number(process.env[name]) || d;
 /** Smallest pause between two calls to the same service (their free plans allow only a few requests a minute). */
 const GAP: Record<string, () => number> = { gemini: () => ms("GEMINI_GAP_MS", 6000), groq: () => ms("GROQ_GAP_MS", 4000), cerebras: () => ms("CEREBRAS_GAP_MS", 13000) };
@@ -186,6 +186,9 @@ async function pool(o: CallOpts): Promise<ClaudeOut> {
 
 export async function claude(o: CallOpts): Promise<ClaudeOut> {
   checkCancel();
+  if (o.free) {
+    try { return await pool(o); } catch (e) { if (!o.search) throw e; console.warn(`[ai] free search failed (${String((e as Error).message).slice(0, 120)}); trying without search`); return pool({ ...o, search: 0 }); }
+  }
   const pv = provider();
   if (pv === "hybrid") {
     // OpenAI does the main work. Plain, simple writing goes to the free services first. Whichever side fails, the other finishes the job.

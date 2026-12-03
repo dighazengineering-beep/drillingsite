@@ -4,6 +4,7 @@ import { Trash2, Copy, MessageCircle, Printer, Plus } from "lucide-react";
 import { API, kes, docUrl } from "@/lib/member";
 import { copyText } from "@/lib/copy";
 import QuoteTemplatesAdmin from "./QuoteTemplatesAdmin";
+import CustomQuoteAdmin from "./CustomQuoteAdmin";
 import { PhoneField } from "@/components/PhoneField";
 
 interface Svc { id: number; name: string; priceFrom: number | null; priceUnit: string | null }
@@ -30,7 +31,7 @@ export default function QuotesAdmin({ adminKey, onBadAdmin }: { adminKey: string
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState(0);
-  const [tab, setTab] = useState<"quotes" | "lines">("quotes");
+  const [tab, setTab] = useState<"quotes" | "lines" | "other">("quotes");
   const [opts, setOpts] = useState<Record<string, { label: string; price: number }[]>>({});
   const [size, setSize] = useState("");
 
@@ -96,12 +97,12 @@ export default function QuotesAdmin({ adminKey, onBadAdmin }: { adminKey: string
 
   return (
     <div>
-      <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
-        {([["quotes", "Quotes"], ["lines", "Quote lines"]] as const).map(([k, v]) => (
+      <div className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+        {([["quotes", "Quotes"], ["lines", "Quote lines"], ["other", "Other quotes"]] as const).map(([k, v]) => (
           <button key={k} type="button" onClick={() => setTab(k)} className={`rounded-lg py-1.5 text-xs font-bold ${tab === k ? "bg-card text-primary shadow" : "text-muted-foreground"}`}>{v}</button>
         ))}
       </div>
-      {tab === "lines" ? <QuoteTemplatesAdmin adminKey={adminKey} onBadAdmin={onBadAdmin} /> : (<>
+      {tab === "other" ? <CustomQuoteAdmin adminKey={adminKey} onBadAdmin={onBadAdmin} /> : tab === "lines" ? <QuoteTemplatesAdmin adminKey={adminKey} onBadAdmin={onBadAdmin} /> : (<>
       <div className="rounded-2xl border border-border bg-muted/30 p-3.5">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
