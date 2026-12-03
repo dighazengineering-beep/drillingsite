@@ -21,12 +21,6 @@ export default function CustomQuoteAdmin({ adminKey, onBadAdmin }: { adminKey: s
   const loadSaved = () => fetch(`${API}/api/admin/custom-quotes/specs`, { headers: h }).then((r) => { if (r.status === 403) { onBadAdmin(); throw new Error("x"); } return r.json(); }).then(setSaved).catch(() => {});
   useEffect(() => { void loadSaved(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // the form is prepared by itself a moment after the type is typed
-  useEffect(() => {
-    const t = type.trim(); if (t.length < 5) return;
-    const w = setTimeout(() => { if (!busy && t !== lastType.current) { lastType.current = t; void sample(t); } }, 1400);
-    return () => clearTimeout(w);
-  }, [type]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastType = useRef("");
   const sample = async (t = type, fresh = false) => {
     if (t.trim().length < 3) { setErr("Type the kind of quotation first."); return; }
@@ -63,9 +57,9 @@ export default function CustomQuoteAdmin({ adminKey, onBadAdmin }: { adminKey: s
       <div className="rounded-2xl border border-border bg-muted/30 p-3.5">
         <label className={lab}>Type of quotation</label>
         <div className="flex gap-2"><input className={inp} value={type} placeholder="e.g. Fencing quotation, Roofing, Swimming pool, Supply of materials" onChange={(e) => setType(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { lastType.current = type.trim(); void sample(); } }} />
-          {busy === "sample" && <Loader2 className="h-5 w-5 shrink-0 animate-spin self-center text-primary" />}</div>
+          <button disabled={busy !== ""} onClick={() => { lastType.current = type.trim(); void sample(); }} className="flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy === "sample" && <Loader2 className="h-4 w-4 animate-spin" />} Get quote form</button></div>
         {saved.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5"><span className="text-[11px] text-muted-foreground">Saved:</span>{saved.map((s) => <button key={s.typeKey} onClick={() => void sample(s.title)} className="rounded-full border border-border px-2.5 py-0.5 text-[11px] font-semibold text-foreground hover:border-primary">{s.title}</button>)}</div>}
-        {busy === "sample" && <p className="mt-2 text-xs text-muted-foreground">Preparing the form for this quotation… (up to a minute the first time)</p>}
+        {busy === "sample" && <p className="mt-2 text-xs text-muted-foreground">Getting the quote form… (up to a minute the first time)</p>}
       </div>
       {err && <p className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">{err}</p>}
       {note && <p className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-xs text-foreground">{note}</p>}
