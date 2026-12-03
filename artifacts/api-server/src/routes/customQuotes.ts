@@ -45,7 +45,9 @@ router.post("/admin/custom-quotes/sample", async (req, res) => {
   if (!req.body?.fresh) { const r = (await pool.query("SELECT spec, sources FROM custom_quote_specs WHERE type_key=$1", [k])).rows[0]; if (r) return void res.json({ spec: r.spec, sources: r.sources, saved: true }); }
   if (!claudeReady()) return void res.status(503).json({ error: "No free AI key is set on the server yet." });
   const s = await sampleFor(type);
-  res.json({ spec: s.spec, sources: s.sources, fallback: s.fallback, saved: false });
+  // kept at once, so the same type opens instantly next time
+  if (!s.fallback) await pool.query("INSERT INTO custom_quote_specs (type_key, title, spec, sources) VALUES ($1,$2,$3,$4) ON CONFLICT (type_key) DO UPDATE SET title=$2, spec=$3, sources=$4, updated_at=now()", [k, s.spec.title, JSON.stringify(s.spec), JSON.stringify(s.sources)]);
+  res.json({ spec: s.spec, sources: s.sources, fallback: s.fallback, saved: !s.fallback });
 });
 
 router.put("/admin/custom-quotes/spec", async (req, res) => {
