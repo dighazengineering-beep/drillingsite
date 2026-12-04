@@ -1,4 +1,5 @@
 import WordView from "../WordView";
+import AiWrite from "./AiWrite";
 import PumpAdmin from "./PumpAdmin";
 import { ReasonPicker, RecommendToggle, POINT_YES, POINT_NO } from "@/components/ReasonPicker";
 import { LiveReport } from "@/pages/Report";
@@ -426,7 +427,7 @@ function Editor({ id, adminKey, ai, back }: { id: number; adminKey: string; ai: 
         <option value="">Choose…</option>{opts.map((x) => <option key={x}>{x}</option>)}<option value="__other">Other (type it)</option></select>
       {d[k] && !opts.includes(d[k]!) && <input className={`${inp} mt-1.5`} value={d[k]!.trim() === "" ? "" : d[k]} placeholder={ph} onChange={(e) => set(k, e.target.value || " ")} />}
     </div>);
-  const T = (k: string, label: string, ph = "", type = "text") => (<div><label className={lab}>{label}</label><input className={inp} type={type} value={d[k] ?? ""} placeholder={ph} onChange={(e) => set(k, e.target.value)} /></div>);
+  const T = (k: string, label: string, ph = "", type = "text") => (<div><label className={lab}>{label}</label><input className={inp} type={type} value={d[k] ?? ""} placeholder={ph} onChange={(e) => set(k, e.target.value)} />{type === "text" && !/(lat|lng|longitude|latitude|elev|phone|email|date|project id|reference|ref\b|depth|\(m\)|\(mm\)|number|diameter|length|capacity|rate|total|days|p\.o)/i.test(label) && <AiWrite adminKey={adminKey} label={label} hint={ph} value={String(d[k] ?? "")} onText={(t) => set(k, t)} context={`Hydrogeological survey report for ${d.clientName ?? ""} at ${[d.village, d.locationName, d.subcounty, d.county].filter(Boolean).join(", ")}. Purpose: ${d.purpose ?? ""}.`} />}</div>);
   const fileInput = (accept: string, onFile: (f: File) => void, text: string) => (
     <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-xs font-bold text-primary"><Upload className="h-4 w-4" /> {text}<input type="file" accept={accept} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} /></label>
   );
